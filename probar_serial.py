@@ -9,7 +9,7 @@ import time
 import serial
 import serial.tools.list_ports
 
-from web.config import SERIAL_BAUDRATE, SERIAL_PORT
+from config import SERIAL_BAUDRATE, SERIAL_PORT
 
 
 def main():

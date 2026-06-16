@@ -2,27 +2,19 @@ import json
 import time
 import serial
 import serial.tools.list_ports
-import psycopg2
-import psycopg2.extras
 import sys
 import os
 import secrets
 
-# Permite importar config.py desde la carpeta web
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "web")))
+# Permite importar config.py y supabase_client.py desde la raíz del repo.
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from config import DB_CONFIG, SERIAL_PORT, SERIAL_BAUDRATE
+from config import SERIAL_PORT, SERIAL_BAUDRATE
+from supabase_client import get_supabase
 
 
 # Archivo local donde se guarda el token de este Arduino/PC
 DEVICE_CONFIG_PATH = os.path.join(os.path.dirname(__file__), "device_config.json")
-
-
-def conectar_db():
-    """
-    Conecta con PostgreSQL.
-    """
-    return psycopg2.connect(**DB_CONFIG)
 
 
 def clasificar_humedad(humedad):
@@ -66,88 +58,62 @@ def guardar_device_config(config):
 def obtener_usuario_por_cedula(cedula):
     """
     Busca un usuario usando su cédula.
+    Devuelve un dict (id, cedula, nombre, rol) o None si no existe.
     """
-    conn = conectar_db()
+    sb = get_supabase()
 
-    try:
-        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    respuesta = (
+        sb.table("usuarios")
+        .select("id, cedula, nombre, rol")
+        .eq("cedula", cedula)
+        .limit(1)
+        .execute()
+    )
 
-        cur.execute(
-            """
-            SELECT id, cedula, nombre, rol
-            FROM usuarios
-            WHERE cedula = %s
-            """,
-            (cedula,)
-        )
-
-        usuario = cur.fetchone()
-        cur.close()
-
-        return usuario
-
-    finally:
-        conn.close()
+    return respuesta.data[0] if respuesta.data else None
 
 
 def registrar_dispositivo(usuario_id, nombre_dispositivo, device_token):
     """
     Registra el dispositivo en la base de datos.
-    Si ya existe, no lo duplica.
+    Si ya existe (mismo device_token), no lo duplica.
     """
-    conn = conectar_db()
+    sb = get_supabase()
 
-    try:
-        cur = conn.cursor()
-
-        cur.execute(
-            """
-            INSERT INTO dispositivos (usuario_id, nombre, device_token)
-            VALUES (%s, %s, %s)
-            ON CONFLICT (device_token) DO NOTHING
-            """,
-            (usuario_id, nombre_dispositivo, device_token)
+    # upsert con ignore_duplicates replica el ON CONFLICT (device_token) DO NOTHING.
+    (
+        sb.table("dispositivos")
+        .upsert(
+            {
+                "usuario_id": usuario_id,
+                "nombre": nombre_dispositivo,
+                "device_token": device_token,
+            },
+            on_conflict="device_token",
+            ignore_duplicates=True,
         )
-
-        conn.commit()
-        cur.close()
-
-    except Exception as e:
-        conn.rollback()
-        raise e
-
-    finally:
-        conn.close()
+        .execute()
+    )
 
 
 def obtener_usuario_id_por_token(device_token):
     """
     Busca a qué usuario pertenece este dispositivo.
     """
-    conn = conectar_db()
+    sb = get_supabase()
 
-    try:
-        cur = conn.cursor()
+    respuesta = (
+        sb.table("dispositivos")
+        .select("usuario_id")
+        .eq("device_token", device_token)
+        .limit(1)
+        .execute()
+    )
 
-        cur.execute(
-            """
-            SELECT usuario_id
-            FROM dispositivos
-            WHERE device_token = %s
-            """,
-            (device_token,)
-        )
+    if not respuesta.data:
+        raise ValueError("El device_token no está registrado en la tabla dispositivos.")
 
-        resultado = cur.fetchone()
-        cur.close()
-
-        if not resultado:
-            raise ValueError("El device_token no está registrado en la tabla dispositivos.")
-
-        return resultado[0]
-
-    finally:
-        conn.close()
+    return respuesta.data[0]["usuario_id"]
 
 
 def verificar_y_resolver_usuario(config):
@@ -256,31 +222,29 @@ def configurar_dispositivo_si_hace_falta():
 def guardar_lectura(usuario_id, temperatura, humedad, estado_humedad):
     """
     Guarda una lectura asociada al usuario dueño del dispositivo.
+    Inserta por usuario_id para que la política RLS lecturas_select_own la
+    haga visible al dueño en el dashboard. El timestamp lo pone la base (now()).
     """
-    conn = conectar_db()
+    sb = get_supabase()
 
     try:
-        cur = conn.cursor()
-
-        cur.execute(
-            """
-            INSERT INTO lecturas (usuario_id, temperatura, humedad, estado_humedad)
-            VALUES (%s, %s, %s, %s)
-            """,
-            (usuario_id, temperatura, humedad, estado_humedad)
+        (
+            sb.table("lecturas")
+            .insert(
+                {
+                    "usuario_id": usuario_id,
+                    "temperatura": temperatura,
+                    "humedad": humedad,
+                    "estado_humedad": estado_humedad,
+                }
+            )
+            .execute()
         )
 
-        conn.commit()
-        cur.close()
-
     except Exception as e:
-        conn.rollback()
-        print("Error guardando en PostgreSQL:")
+        print("Error guardando en Supabase:")
         print(e)
         raise
-
-    finally:
-        conn.close()
 
 
 def validar_datos(data):
@@ -311,7 +275,7 @@ def validar_datos(data):
 
 def main():
     print("===================================")
-    print(" LECTOR SERIAL DHT11 -> POSTGRESQL")
+    print(" LECTOR SERIAL DHT11 -> SUPABASE")
     print("===================================")
     puertos = [p.device for p in serial.tools.list_ports.comports()]
     print(f"Puerto serial (.env): {SERIAL_PORT}")
