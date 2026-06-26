@@ -10,5 +10,8 @@ __pycache__/
 # Configuración del token del dispositivo (¡No subir a Git!)
 python_serial/device_config.json
 
+# Configuración WiFi del ESP-32 (¡contiene contraseña y API key!)
+arduino/sistema_dht_wifi/wifi_config.h
+
 # IDEs
 .vscode/

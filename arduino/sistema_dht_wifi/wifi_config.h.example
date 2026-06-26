@@ -1,0 +1,35 @@
+/*
+ * Configuración WiFi y Supabase para el ESP-32S.
+ *
+ * INSTRUCCIONES:
+ *   1. Copiá este archivo:  cp wifi_config.h.example wifi_config.h
+ *   2. Completá los valores en wifi_config.h
+ *   3. wifi_config.h está en .gitignore → nunca se sube al repositorio.
+ *
+ * Para obtener USUARIO_ID ejecutá desde la raíz del proyecto:
+ *   python3 setup_wifi.py
+ * El script te pedirá la cédula y generará wifi_config.h automáticamente.
+ */
+
+// ── WiFi ──────────────────────────────────────────────────────────────────────
+#define WIFI_SSID     "nombre-de-tu-red"
+#define WIFI_PASSWORD "tu-contraseña-wifi"
+
+// ── Supabase ──────────────────────────────────────────────────────────────────
+// SUPABASE_URL: valor de la variable SUPABASE_URL en tu .env
+#define SUPABASE_URL  "https://xxxxxxxxxxxxxxxxxxxx.supabase.co"
+
+// SUPABASE_API_KEY: usá la service_role key de tu .env
+// Supabase → Project Settings → API → service_role (secret)
+#define SUPABASE_API_KEY "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.XXXXXXXXXX"
+
+// ── Dispositivo ───────────────────────────────────────────────────────────────
+// USUARIO_ID: UUID del usuario dueño del ESP-32.
+// Ejecutá `python3 setup_wifi.py` para obtenerlo.
+#define USUARIO_ID "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+
+// ── Serial2 (comunicación con Arduino) ────────────────────────────────────────
+// El ESP32 recibe datos del Arduino por GPIO 16 (RX2).
+// Conectar: Arduino TX (pin 1) → divisor de voltaje → ESP32 GPIO 16
+#define RX2_PIN 16
+#define TX2_PIN 17

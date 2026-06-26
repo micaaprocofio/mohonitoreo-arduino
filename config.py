@@ -26,6 +26,9 @@ SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
 SERIAL_PORT = os.getenv("SERIAL_PORT", "COM5").strip()
 SERIAL_BAUDRATE = int(os.getenv("SERIAL_BAUDRATE", "9600"))
 
+WIFI_SSID = os.getenv("WIFI_SSID", "").strip()
+WIFI_PASSWORD = os.getenv("WIFI_PASSWORD", "").strip()
+
 
 def validar_credenciales_supabase():
     """
